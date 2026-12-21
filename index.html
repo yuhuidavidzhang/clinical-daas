@@ -114,6 +114,10 @@
   .kw-suggest button:hover { color: var(--accent); border-color: var(--accent); }
   .kw-suggest button[hidden] { display: none; }
   .kw-count { font-size: .82rem; color: var(--muted); }
+  .kw-error { font-size: .85rem; color: #b42318; min-height: 0; }
+  .kw-error:empty { display: none; }
+  .req { color: var(--muted); font-weight: 400; }
+  @media (prefers-color-scheme: dark) { .kw-error { color: #fda29b; } }
   .kw-count.ok { color: var(--accent); }
   @media (max-width: 640px) { .form .row { grid-template-columns: 1fr; } }
 
@@ -191,27 +195,28 @@
       </div>
       <label>Profession or practice <span class="opt">(optional)</span><input type="text" name="profession" placeholder="e.g. Surgical assistant, physiotherapy clinic"></label>
       <div class="kw">
-        <span class="kw-label">Describe what you need in 3–5 keywords</span>
+        <span class="kw-label">Describe what you need in 3–5 keywords <span class="req">(required)</span></span>
         <div class="kw-box" id="kw-box">
-          <input type="text" id="kw-input" maxlength="30" placeholder="Type a keyword and press Enter" aria-label="Add a keyword">
+          <input type="text" id="kw-input" maxlength="20" placeholder="Type one word, then press Enter" aria-label="Add a keyword" aria-describedby="kw-error">
         </div>
+        <span class="kw-error" id="kw-error" role="alert"></span>
         <div class="kw-suggest" id="kw-suggest" aria-label="Suggested keywords">
           <button type="button">Billing</button>
           <button type="button">Invoicing</button>
-          <button type="button">Fee estimates</button>
+          <button type="button">Estimates</button>
           <button type="button">Payments</button>
-          <button type="button">Consent forms</button>
-          <button type="button">Patient intake</button>
+          <button type="button">Consent</button>
+          <button type="button">Intake</button>
           <button type="button">Bookings</button>
           <button type="button">Reminders</button>
-          <button type="button">AI assistant</button>
+          <button type="button">AI</button>
           <button type="button">Automation</button>
-          <button type="button">Mobile app</button>
+          <button type="button">App</button>
           <button type="button">Website</button>
           <button type="button">Privacy</button>
           <button type="button">Reporting</button>
         </div>
-        <span class="kw-count" id="kw-count">0 of 3–5 selected</span>
+        <span class="kw-count" id="kw-count">0 of 3–5 added</span>
         <input type="hidden" name="keywords" id="kw-hidden">
       </div>
       <label>Message <span class="opt">(optional)</span><textarea name="message" rows="4" placeholder="Anything else you'd like us to know"></textarea></label>
@@ -234,8 +239,57 @@
   const form = document.getElementById('contact-form');
   const status = document.getElementById('form-status');
 
-  // Keyword picker: 3–5 keywords, from suggestions or typed
+  // Keyword picker: 3–5 single real-looking words, from suggestions or typed
   const MIN_KW = 3, MAX_KW = 5;
+  const kwError = document.getElementById('kw-error');
+
+  // Short or unusual terms that are valid even though the heuristics would reject them
+  const KNOWN_TERMS = new Set([
+    'ai','app','api','gp','it','sms','mbs','ehr','emr','crm','pms','erp','seo','ux','ui','qr',
+    'fhir','hl7','xero','myob','ndis','dva','ahpra','tga','medicare','telehealth','ehealth','mhr'
+  ]);
+  const KEYBOARD_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'abcdefghijklmnopqrstuvwxyz'];
+  const RARE_PAIRS = ['jq','jx','jz','qx','qz','qj','vq','vx','vj','xj','zx','zj','wx','wq','kq','fq','gq','pq','qg','qk','qp','qv','qw','qy','bx','cx','dx','fx','gx','hx','kx','mx','px','sx','tx','zq'];
+
+  function hasKeyboardRun(w) {
+    for (const row of KEYBOARD_ROWS) {
+      const rev = row.split('').reverse().join('');
+      for (let i = 0; i + 4 <= row.length; i++) {
+        if (w.includes(row.slice(i, i + 4)) || w.includes(rev.slice(i, i + 4))) return true;
+      }
+    }
+    return false;
+  }
+
+  // Returns an error message, or '' if the word looks real
+  function checkWord(raw) {
+    const word = raw.trim();
+    if (!word) return '';
+    if (/[,;]/.test(word)) return "Commas aren't accepted. Add one word at a time.";
+    if (/\s/.test(word)) return 'Please add one word at a time.';
+    const w = word.toLowerCase();
+    if (KNOWN_TERMS.has(w)) return '';
+    if (!/^[a-z]+(-[a-z]+)?$/.test(w)) return 'Please use letters only.';
+    const letters = w.replace(/-/g, '');
+    const bad = `“${word}” doesn't look like a real word.`;
+    if (letters.length < 3) return 'Please use a word of at least 3 letters.';
+    const vowels = (letters.match(/[aeiouy]/g) || []).length;
+    if (vowels === 0) return bad;
+    const ratio = vowels / letters.length;
+    if (ratio < 0.1 || ratio > 0.8) return bad;
+    if (/([a-z])\1\1/.test(letters)) return bad;           // aaa
+    if (/([a-z]{2,3})\1\1/.test(letters)) return bad;      // ababab
+    if (/[^aeiouy]{6,}/.test(letters)) return bad;         // long consonant runs
+    if (/[^aeiouy]{5}/.test(letters) && !/(ngth|ngst|nstr|rstr|mpst|ndst|ckst|ghts|rths|tchw|tchl)/.test(letters)) return bad;
+    const clusters = letters.match(/[^aeiouy]{3,}/g) || [];  // 3+ consonants need a common joining letter
+    if (clusters.some(c => !/[hlrstn]/.test(c))) return bad;
+    if (/q(?!u)/.test(letters)) return bad;
+    if (RARE_PAIRS.some(p => letters.includes(p))) return bad;
+    if (hasKeyboardRun(letters)) return bad;
+    return '';
+  }
+
+  function showError(msg) { kwError.textContent = msg; }
   const kwBox = document.getElementById('kw-box');
   const kwInput = document.getElementById('kw-input');
   const kwSuggest = document.getElementById('kw-suggest');
@@ -263,45 +317,70 @@
     });
     const full = keywords.length >= MAX_KW;
     kwInput.disabled = full;
-    kwInput.placeholder = full ? 'Maximum of 5 keywords' : 'Type a keyword and press Enter';
-    kwCount.textContent = keywords.length + ' of 3–5 selected';
+    kwInput.placeholder = full ? 'Maximum of 5 keywords' : 'Type one word, then press Enter';
+    kwCount.textContent = keywords.length + ' of 3–5 added';
     kwCount.classList.toggle('ok', keywords.length >= MIN_KW);
     kwHidden.value = keywords.join(', ');
   }
 
-  function addKeyword(raw) {
-    const k = raw.replace(/[,;]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!k || keywords.length >= MAX_KW) return;
-    if (keywords.some(x => x.toLowerCase() === k.toLowerCase())) return;
+  // Returns true if the word was added
+  function addKeyword(raw, trusted) {
+    const k = raw.trim();
+    if (!k) return false;
+    if (keywords.length >= MAX_KW) { showError('You can add up to 5 keywords.'); return false; }
+    if (!trusted) {
+      const err = checkWord(k);
+      if (err) { showError(err); return false; }
+    }
+    if (keywords.some(x => x.toLowerCase() === k.toLowerCase())) {
+      showError(`“${k}” is already added.`);
+      return false;
+    }
     keywords.push(k);
+    showError('');
     renderKeywords();
+    return true;
+  }
+
+  function addTyped() {
+    if (addKeyword(kwInput.value, false)) kwInput.value = '';
   }
 
   kwInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ',') {
+    if (e.key === 'Enter') {
       e.preventDefault();
-      addKeyword(kwInput.value);
-      kwInput.value = '';
+      addTyped();
+    } else if (e.key === ',' || e.key === ';') {
+      e.preventDefault();
+      showError("Commas aren't accepted. Add one word at a time.");
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      showError('Please add one word at a time. Press Enter after each word.');
     } else if (e.key === 'Backspace' && !kwInput.value && keywords.length) {
       keywords.pop();
       renderKeywords();
     }
   });
-  kwInput.addEventListener('blur', () => {
-    if (kwInput.value.trim()) { addKeyword(kwInput.value); kwInput.value = ''; }
+  kwInput.addEventListener('input', () => {
+    if (!/[\s,;]/.test(kwInput.value)) showError('');
   });
   kwSuggest.addEventListener('click', (e) => {
-    if (e.target.tagName === 'BUTTON') addKeyword(e.target.textContent);
+    if (e.target.tagName === 'BUTTON') addKeyword(e.target.textContent, true);
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (kwInput.value.trim()) { addKeyword(kwInput.value); kwInput.value = ''; }
+    if (kwInput.value.trim()) {
+      addTyped();
+      if (kwInput.value.trim()) { status.textContent = ''; kwInput.focus(); return; }
+    }
     if (keywords.length < MIN_KW) {
-      status.textContent = 'Please add at least 3 keywords describing what you need.';
+      status.textContent = '';
+      showError('Please add at least 3 keywords describing what you need.');
       kwInput.focus();
       return;
     }
+    status.textContent = '';
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     status.textContent = 'Sending…';
