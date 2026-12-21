@@ -89,6 +89,32 @@
   }
   .form button:disabled { opacity: .6; cursor: default; }
   .form .status { font-size: .95rem; min-height: 1.5em; }
+  .kw { display: grid; gap: 8px; }
+  .kw-label { font-size: .9rem; font-weight: 500; }
+  .kw-box {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px;
+  }
+  .kw-box:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .form .kw-box input { border: 0; outline: 0; padding: 4px 6px; flex: 1; min-width: 160px; width: auto; background: transparent; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; font-weight: 500;
+    background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 4px 6px 4px 12px;
+  }
+  .tag button {
+    border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit;
+    width: 20px; height: 20px; border-radius: 50%; line-height: 1; padding: 0;
+  }
+  .tag button:hover { background: color-mix(in srgb, var(--accent-ink) 20%, transparent); }
+  .kw-suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw-suggest button {
+    font: inherit; font-size: .85rem; cursor: pointer; color: var(--muted);
+    background: transparent; border: 1px dashed var(--line); border-radius: 999px; padding: 4px 11px;
+  }
+  .kw-suggest button:hover { color: var(--accent); border-color: var(--accent); }
+  .kw-suggest button[hidden] { display: none; }
+  .kw-count { font-size: .82rem; color: var(--muted); }
+  .kw-count.ok { color: var(--accent); }
   @media (max-width: 640px) { .form .row { grid-template-columns: 1fr; } }
 
   footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: .85rem; }
@@ -164,7 +190,31 @@
         <label>Email<input type="email" name="email" autocomplete="email" required></label>
       </div>
       <label>Profession or practice <span class="opt">(optional)</span><input type="text" name="profession" placeholder="e.g. Surgical assistant, physiotherapy clinic"></label>
-      <label>Message<textarea name="message" rows="5" required></textarea></label>
+      <div class="kw">
+        <span class="kw-label">Describe what you need in 3–5 keywords</span>
+        <div class="kw-box" id="kw-box">
+          <input type="text" id="kw-input" maxlength="30" placeholder="Type a keyword and press Enter" aria-label="Add a keyword">
+        </div>
+        <div class="kw-suggest" id="kw-suggest" aria-label="Suggested keywords">
+          <button type="button">Billing</button>
+          <button type="button">Invoicing</button>
+          <button type="button">Fee estimates</button>
+          <button type="button">Payments</button>
+          <button type="button">Consent forms</button>
+          <button type="button">Patient intake</button>
+          <button type="button">Bookings</button>
+          <button type="button">Reminders</button>
+          <button type="button">AI assistant</button>
+          <button type="button">Automation</button>
+          <button type="button">Mobile app</button>
+          <button type="button">Website</button>
+          <button type="button">Privacy</button>
+          <button type="button">Reporting</button>
+        </div>
+        <span class="kw-count" id="kw-count">0 of 3–5 selected</span>
+        <input type="hidden" name="keywords" id="kw-hidden">
+      </div>
+      <label>Message <span class="opt">(optional)</span><textarea name="message" rows="4" placeholder="Anything else you'd like us to know"></textarea></label>
       <input type="text" name="_gotcha" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <input type="hidden" name="_subject" value="New enquiry from DaaS for Clinicians website">
       <p class="note">Please don't include any patient information in this form.</p>
@@ -183,9 +233,76 @@
 <script>
   const form = document.getElementById('contact-form');
   const status = document.getElementById('form-status');
+
+  // Keyword picker: 3–5 keywords, from suggestions or typed
+  const MIN_KW = 3, MAX_KW = 5;
+  const kwBox = document.getElementById('kw-box');
+  const kwInput = document.getElementById('kw-input');
+  const kwSuggest = document.getElementById('kw-suggest');
+  const kwCount = document.getElementById('kw-count');
+  const kwHidden = document.getElementById('kw-hidden');
+  let keywords = [];
+
+  function renderKeywords() {
+    kwBox.querySelectorAll('.tag').forEach(t => t.remove());
+    keywords.forEach((k, i) => {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = k;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '×';
+      x.setAttribute('aria-label', 'Remove ' + k);
+      x.addEventListener('click', () => { keywords.splice(i, 1); renderKeywords(); });
+      tag.appendChild(x);
+      kwBox.insertBefore(tag, kwInput);
+    });
+    const lower = keywords.map(k => k.toLowerCase());
+    kwSuggest.querySelectorAll('button').forEach(b => {
+      b.hidden = lower.includes(b.textContent.toLowerCase());
+    });
+    const full = keywords.length >= MAX_KW;
+    kwInput.disabled = full;
+    kwInput.placeholder = full ? 'Maximum of 5 keywords' : 'Type a keyword and press Enter';
+    kwCount.textContent = keywords.length + ' of 3–5 selected';
+    kwCount.classList.toggle('ok', keywords.length >= MIN_KW);
+    kwHidden.value = keywords.join(', ');
+  }
+
+  function addKeyword(raw) {
+    const k = raw.replace(/[,;]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!k || keywords.length >= MAX_KW) return;
+    if (keywords.some(x => x.toLowerCase() === k.toLowerCase())) return;
+    keywords.push(k);
+    renderKeywords();
+  }
+
+  kwInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addKeyword(kwInput.value);
+      kwInput.value = '';
+    } else if (e.key === 'Backspace' && !kwInput.value && keywords.length) {
+      keywords.pop();
+      renderKeywords();
+    }
+  });
+  kwInput.addEventListener('blur', () => {
+    if (kwInput.value.trim()) { addKeyword(kwInput.value); kwInput.value = ''; }
+  });
+  kwSuggest.addEventListener('click', (e) => {
+    if (e.target.tagName === 'BUTTON') addKeyword(e.target.textContent);
+  });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = form.querySelector('button');
+    if (kwInput.value.trim()) { addKeyword(kwInput.value); kwInput.value = ''; }
+    if (keywords.length < MIN_KW) {
+      status.textContent = 'Please add at least 3 keywords describing what you need.';
+      kwInput.focus();
+      return;
+    }
+    const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     status.textContent = 'Sending…';
     try {
@@ -196,6 +313,8 @@
       });
       if (res.ok) {
         form.reset();
+        keywords = [];
+        renderKeywords();
         status.textContent = "Thanks — your message has been sent. We'll be in touch soon.";
       } else {
         status.textContent = 'Sorry, something went wrong. Please try again.';
