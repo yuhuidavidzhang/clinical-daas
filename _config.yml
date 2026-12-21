@@ -1,0 +1,10 @@
+title: DaaS for Clinicians
+description: Customised assistance and digital transformation for Australian healthcare practitioners.
+url: https://yuhuidavidzhang.github.io
+baseurl: /clinical-daas
+permalink: /blog/:year/:month/:day/:title/
+markdown: kramdown
+timezone: Australia/Sydney
+exclude:
+  - README.md
+  - POST_TEMPLATE.md

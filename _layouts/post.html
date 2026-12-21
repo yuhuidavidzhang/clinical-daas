@@ -1,0 +1,22 @@
+---
+layout: default
+---
+<article class="narrow">
+  <div class="article-head">
+    <div class="meta">
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%-d %B %Y' }}</time>
+      {% for tag in page.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+    </div>
+    <h1>{{ page.title }}</h1>
+    {% if page.description %}<p class="page-sub">{{ page.description }}</p>{% endif %}
+  </div>
+
+  <div class="prose">
+    {{ content }}
+  </div>
+
+  <div class="article-foot">
+    <p class="disclaimer">This article is general information only and is not medical, legal or financial advice.</p>
+    <a class="back" href="{{ '/blog/' | relative_url }}">← All posts</a>
+  </div>
+</article>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title %}{{ page.title }} · {% endif %}{{ site.title }}</title>
+<meta name="description" content="{{ page.description | default: site.description | strip_html | escape }}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5z' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --surface: #ffffff;
+    --text: #1c1f1e;
+    --muted: #5b6360;
+    --line: #e4e1d8;
+    --accent: #0f766e;
+    --accent-ink: #ffffff;
+    --accent-soft: #e3f1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111413;
+      --surface: #181c1b;
+      --text: #ecefed;
+      --muted: #a3aca8;
+      --line: #2c3331;
+      --accent: #5eead4;
+      --accent-ink: #0b1f1c;
+      --accent-soft: #15302c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.7 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .narrow { max-width: 720px; margin: 0 auto; }
+  h1, h2, h3 { line-height: 1.25; }
+  h1, h2 { font-family: "Source Serif 4", Georgia, serif; font-weight: 600; letter-spacing: -0.01em; }
+
+  header { border-bottom: 1px solid var(--line); }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; color: var(--text); text-decoration: none; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
+  .brand-mark svg { width: 16px; height: 16px; fill: var(--accent-ink); }
+  .brand b { color: var(--accent); }
+  .nav-links { display: flex; gap: 24px; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: .95rem; }
+  .nav-links a:hover, .nav-links a.active { color: var(--text); }
+
+  main { padding: 72px 0 96px; }
+  .eyebrow { font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
+  .page-title { font-size: clamp(2rem, 4.5vw, 3rem); margin: 0; }
+  .page-sub { color: var(--muted); font-size: 1.1rem; margin: 14px 0 0; }
+
+  /* Post list */
+  .posts { list-style: none; padding: 0; margin: 48px 0 0; display: grid; gap: 16px; }
+  .post-card { display: block; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 26px 28px; }
+  .post-card:hover { border-color: var(--accent); }
+  .post-card h2 { font-size: 1.35rem; margin: 6px 0 8px; }
+  .post-card p { margin: 0; color: var(--muted); }
+  .meta { font-size: .85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tag { font-size: .75rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .empty { margin-top: 40px; color: var(--muted); }
+
+  /* Article */
+  .article-head { margin-bottom: 40px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+  .article-head h1 { font-size: clamp(1.9rem, 4.2vw, 2.7rem); margin: 10px 0 0; }
+  .prose { font-size: 1.05rem; }
+  .prose h2 { font-size: 1.6rem; margin: 2em 0 .6em; }
+  .prose h3 { font-size: 1.2rem; margin: 1.6em 0 .5em; }
+  .prose p, .prose ul, .prose ol { margin: 0 0 1.1em; }
+  .prose li { margin-bottom: .4em; }
+  .prose blockquote { margin: 1.4em 0; padding: 4px 20px; border-left: 3px solid var(--accent); color: var(--muted); }
+  .prose img { max-width: 100%; border-radius: 12px; }
+  .prose code { font-size: .9em; background: var(--accent-soft); padding: 2px 6px; border-radius: 6px; }
+  .prose hr { border: 0; border-top: 1px solid var(--line); margin: 2.4em 0; }
+  .prose table { border-collapse: collapse; width: 100%; margin: 0 0 1.2em; font-size: .95rem; }
+  .prose th, .prose td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; }
+  .article-foot { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); display: grid; gap: 14px; }
+  .disclaimer { font-size: .85rem; color: var(--muted); margin: 0; }
+  .back { font-weight: 600; text-decoration: none; }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: .85rem; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    main { padding: 48px 0 64px; }
+    .post-card { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="{{ '/' | relative_url }}" aria-label="{{ site.title }} home">
+      <span class="brand-mark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4v4h4v4h-4v4H6v-4H2V6h4z"/></svg></span>
+      <span><b>DaaS</b> for Clinicians</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="{{ '/blog/' | relative_url }}" class="active">Blog</a>
+      <a href="{{ '/#contact' | relative_url }}">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+{{ content }}
+</main>
+
+<footer>
+  <div class="wrap">© {{ site.time | date: '%Y' }} DaaS for Clinicians · Australia</div>
+</footer>
+
+</body>
+</html>
