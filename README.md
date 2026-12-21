@@ -1,5 +1,5 @@
-# Clinical DaaS
+# DaaS for Clinicians
 
-Static website for Clinical DaaS — digital transformation and advisory services for Australian clinicians.
+Static website for DaaS for Clinicians — digital transformation and advisory services for Australian clinicians.
 
 Hosted on GitHub Pages from `main`. Edit `index.html` and push to update.
